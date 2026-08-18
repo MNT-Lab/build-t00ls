@@ -1,0 +1,88 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.test'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+sourceCompatibility = JavaVersion.VERSION_17
+targetCompatibility = JavaVersion.VERSION_17
+
+dependencies {
+    implementation 'org.apache.commons:commons-collections4:4.4'
+    implementation 'log4j:log4j:1.2.17'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+jar {
+    archiveBaseName = 'hello-gradle'
+
+    manifest {
+        attributes(
+            'Main-Class': 'com.test.Project'
+        )
+    }
+}
+
+tasks.register('distributionTar', Tar) {
+    group = 'distribution'
+    description = 'Creates the Hello World Gradle distribution tar.gz.'
+
+    dependsOn tasks.named('jar')
+
+    archiveBaseName = 'hello-gradle'
+    archiveVersion = project.version
+    archiveClassifier = 'bin'
+    archiveExtension = 'tar.gz'
+    compression = Compression.GZIP
+
+    from(tasks.named('jar')) {
+        into 'lib'
+    }
+
+    from('src/main/resources') {
+        include 'project.properties'
+        into 'config'
+    }
+}
+
+tasks.register('test-custom') {
+    group = 'verification'
+    description = 'Runs the standard Gradle build, including compilation and unit tests.'
+
+    dependsOn tasks.named('build')
+
+    doLast {
+        logger.lifecycle('Custom test task completed successfully.')
+    }
+}
+
+tasks.register('hello', JavaExec) {
+    group = 'application'
+    description = 'Runs the Hello World application after the custom test task.'
+
+    dependsOn tasks.named('test-custom')
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.test.Project'
+}
+
+tasks.register('build-custom') {
+    group = 'build'
+    description = 'Runs tests, executes Hello World, and creates the distribution artifact.'
+
+    dependsOn tasks.named('hello')
+    dependsOn tasks.named('distributionTar')
+
+    doLast {
+        logger.lifecycle(
+            "Custom Gradle build completed. Distribution: " +
+            tasks.named('distributionTar', Tar).get().archiveFile.get().asFile
+        )
+    }
+}
